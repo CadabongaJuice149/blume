@@ -30,6 +30,4 @@ powershell -ExecutionPolicy Bypass -File .\tests\run_tests.ps1
 .\build\blume.exe run --interpret selfhost\compiler.blume
 ```
 
-## Windows Note (`error (code: 512)`)
-`build.ps1` compiles the Swift frontend directly with `swiftc` so it never triggers SwiftPM's Windows symlink warning (`unable to create symbolic link at .build\debug: encountered an I/O error (code: 512)`). If you run `swift build` or `swift test` directly inside `frontend\` and want to silence that SwiftPM symlink warning as well, enable **Windows Developer Mode** (`Settings → System → For developers → Developer Mode`).
 

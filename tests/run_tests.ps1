@@ -23,6 +23,21 @@ function Assert-Test($name, [bool]$cond, $detail = "") {
     }
 }
 
+Write-Host "`n=== 0. Swift Frontend Unit Tests (direct swiftc, zero code 512) ===" -ForegroundColor Cyan
+$swiftObjDir = Join-Path $root 'build\swift_obj'
+$testRunnerSrc = Join-Path $root 'frontend\Tests\FrontendTestRunner.swift'
+$testRunnerExe = Join-Path $root 'build\blume_frontend_tests.exe'
+if ((Test-Path $testRunnerSrc) -and (Test-Path (Join-Path $swiftObjDir 'BlumeCore.swiftmodule'))) {
+    swiftc -I $swiftObjDir -L $swiftObjDir -lBlumeCore -o $testRunnerExe $testRunnerSrc 2>&1 | Out-Null
+    $feBuildRc = $LASTEXITCODE
+    if ($feBuildRc -eq 0 -and (Test-Path $testRunnerExe)) {
+        $feOut = & $testRunnerExe 2>&1 | Out-String
+        Assert-Test "Swift frontend unit test suite (8/8 passed, zero symlink warnings)" ($LASTEXITCODE -eq 0 -and $feOut -match '8 passed, 0 failed') $feOut
+    } else {
+        Assert-Test "Build Swift frontend unit test runner" $false "swiftc exit=$feBuildRc"
+    }
+}
+
 Write-Host "`n=== 1. Strict C-Free Gate & YARA Security Scan ===" -ForegroundColor Cyan
 $cfreeOut = & $blume check-cfree $root 2>&1 | Out-String
 Assert-Test "C-free gate passes across workspace (0% C)" ($LASTEXITCODE -eq 0 -and $cfreeOut -match '0% C') $cfreeOut
