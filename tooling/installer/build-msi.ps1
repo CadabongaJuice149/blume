@@ -209,6 +209,15 @@ try {
     Exec-MsiSql $db "CREATE TABLE ``AdminExecuteSequence`` (``Action`` CHAR(72) NOT NULL, ``Condition`` CHAR(255), ``Sequence`` SHORT PRIMARY KEY ``Action``)"
     Exec-MsiSql $db "CREATE TABLE ``AdminUISequence`` (``Action`` CHAR(72) NOT NULL, ``Condition`` CHAR(255), ``Sequence`` SHORT PRIMARY KEY ``Action``)"
     Exec-MsiSql $db "CREATE TABLE ``AdvtExecuteSequence`` (``Action`` CHAR(72) NOT NULL, ``Condition`` CHAR(255), ``Sequence`` SHORT PRIMARY KEY ``Action``)"
+    # Native Windows Installer Wizard UI tables
+    Exec-MsiSql $db "CREATE TABLE ``TextStyle`` (``TextStyle`` CHAR(72) NOT NULL, ``FaceName`` CHAR(32) NOT NULL, ``Size`` SHORT NOT NULL, ``Color`` LONG, ``StyleBits`` SHORT PRIMARY KEY ``TextStyle``)"
+    Exec-MsiSql $db "CREATE TABLE ``Dialog`` (``Dialog`` CHAR(72) NOT NULL, ``HCentering`` SHORT NOT NULL, ``VCentering`` SHORT NOT NULL, ``Width`` SHORT NOT NULL, ``Height`` SHORT NOT NULL, ``Attributes`` LONG, ``Title`` CHAR(128) LOCALIZABLE, ``Control_First`` CHAR(50) NOT NULL, ``Control_Default`` CHAR(50), ``Control_Cancel`` CHAR(50) PRIMARY KEY ``Dialog``)"
+    Exec-MsiSql $db "CREATE TABLE ``Control`` (``Dialog_`` CHAR(72) NOT NULL, ``Control`` CHAR(50) NOT NULL, ``Type`` CHAR(20) NOT NULL, ``X`` SHORT NOT NULL, ``Y`` SHORT NOT NULL, ``Width`` SHORT NOT NULL, ``Height`` SHORT NOT NULL, ``Attributes`` LONG, ``Property`` CHAR(50), ``Text`` LONGCHAR LOCALIZABLE, ``Control_Next`` CHAR(50), ``Help`` CHAR(50) LOCALIZABLE PRIMARY KEY ``Dialog_``, ``Control``)"
+    Exec-MsiSql $db "CREATE TABLE ``ControlEvent`` (``Dialog_`` CHAR(72) NOT NULL, ``Control_`` CHAR(50) NOT NULL, ``Event`` CHAR(50) NOT NULL, ``Argument`` CHAR(255) NOT NULL, ``Condition`` CHAR(255), ``Ordering`` SHORT PRIMARY KEY ``Dialog_``, ``Control_``, ``Event``, ``Argument``, ``Condition``)"
+    Exec-MsiSql $db "CREATE TABLE ``EventMapping`` (``Dialog_`` CHAR(72) NOT NULL, ``Control_`` CHAR(50) NOT NULL, ``Event`` CHAR(50) NOT NULL, ``Attribute`` CHAR(50) NOT NULL PRIMARY KEY ``Dialog_``, ``Control_``, ``Event``)"
+    Exec-MsiSql $db "CREATE TABLE ``ActionText`` (``Action`` CHAR(72) NOT NULL, ``Description`` CHAR(255) LOCALIZABLE, ``Template`` CHAR(255) LOCALIZABLE PRIMARY KEY ``Action``)"
+    Exec-MsiSql $db "CREATE TABLE ``UIText`` (``Key`` CHAR(72) NOT NULL, ``Text`` CHAR(255) LOCALIZABLE PRIMARY KEY ``Key``)"
+    Exec-MsiSql $db "CREATE TABLE ``Error`` (``Error`` SHORT NOT NULL, ``Message`` LONGCHAR LOCALIZABLE PRIMARY KEY ``Error``)"
 
     # Populate Property table (Per-User 64-bit install, no UAC elevation needed)
     $productCode = "{7B4E8A12-3D5F-4E91-B2C4-6A8D0F1E2B34}"
@@ -224,6 +233,8 @@ try {
         'ARPCOMMENTS'       = 'Blume Compiler Toolchain (Swift/Kotlin/Assembly/LLVM-IR, 0% C)'
         'ARPURLINFOABOUT'   = 'https://github.com/CadabongaJuice149/blume'
         'ARPNOMODIFY'       = '1'
+        'DefaultUIFont'     = 'DefaultFont'
+        'ErrorDialog'       = 'ErrorDlg'
     }
     foreach ($k in $props.Keys) {
         $val = $props[$k].Replace("'", "''")
@@ -301,15 +312,133 @@ try {
         Exec-MsiSql $db "INSERT INTO ``InstallExecuteSequence`` (``Action``, ``Condition``, ``Sequence``) VALUES ('$($item[0])', NULL, $($item[1]))"
     }
 
-    # Standard InstallUISequence
+    # =========================================================================
+    # Native Interactive Windows Installer Setup Wizard UI
+    # =========================================================================
+    Exec-MsiSql $db "INSERT INTO ``TextStyle`` (``TextStyle``, ``FaceName``, ``Size``, ``Color``, ``StyleBits``) VALUES ('DefaultFont', 'Segoe UI', 9, 0, 0)"
+    Exec-MsiSql $db "INSERT INTO ``TextStyle`` (``TextStyle``, ``FaceName``, ``Size``, ``Color``, ``StyleBits``) VALUES ('TitleFont', 'Segoe UI', 13, 0, 1)"
+    Exec-MsiSql $db "INSERT INTO ``TextStyle`` (``TextStyle``, ``FaceName``, ``Size``, ``Color``, ``StyleBits``) VALUES ('BoldFont', 'Segoe UI', 9, 0, 1)"
+
+    # Helper to add controls cleanly
+    function Add-MsiCtrl($dlg, $id, $type, $x, $y, $w, $h, $attr, $prop, $text, $next) {
+        $pVal = if ($null -eq $prop) { "NULL" } else { "'$prop'" }
+        $tVal = if ($null -eq $text) { "NULL" } else { "'" + $text.Replace("'", "''") + "'" }
+        $nVal = if ($null -eq $next) { "NULL" } else { "'$next'" }
+        Exec-MsiSql $db "INSERT INTO ``Control`` (``Dialog_``, ``Control``, ``Type``, ``X``, ``Y``, ``Width``, ``Height``, ``Attributes``, ``Property``, ``Text``, ``Control_Next``, ``Help``) VALUES ('$dlg', '$id', '$type', $x, $y, $w, $h, $attr, $pVal, $tVal, $nVal, NULL)"
+    }
+    function Add-MsiEvt($dlg, $ctrl, $ev, $arg, $cond, $ord) {
+        Exec-MsiSql $db "INSERT INTO ``ControlEvent`` (``Dialog_``, ``Control_``, ``Event``, ``Argument``, ``Condition``, ``Ordering``) VALUES ('$dlg', '$ctrl', '$ev', '$arg', '$cond', $ord)"
+    }
+
+    # --- 1. WelcomeDlg (First-time interactive install wizard) ---
+    Exec-MsiSql $db "INSERT INTO ``Dialog`` (``Dialog``, ``HCentering``, ``VCentering``, ``Width``, ``Height``, ``Attributes``, ``Title``, ``Control_First``, ``Control_Default``, ``Control_Cancel``) VALUES ('WelcomeDlg', 50, 50, 370, 230, 3, 'Blume Programming Language $Version Setup', 'InstallBtn', 'InstallBtn', 'CancelBtn')"
+    Add-MsiCtrl 'WelcomeDlg' 'Title'       'Text'       20  18 330 24 65539 $null '{\TitleFont}Welcome to Blume Programming Language Setup' $null
+    Add-MsiCtrl 'WelcomeDlg' 'TopLine'     'Line'        0  48 370  2     1 $null $null $null
+    Add-MsiCtrl 'WelcomeDlg' 'Desc1'       'Text'       20  62 330 34 65539 $null 'This wizard will install Blume 1.0.0 (Swift frontend with Lambda/Omega verifier, Kotlin middle-end/backend with Phi borrow checker, Assembly runtimes, stdlib, and tooling).' $null
+    Add-MsiCtrl 'WelcomeDlg' 'Desc2'       'Text'       20 106 330 22 65539 $null '{\BoldFont}Install folder:  {\DefaultFont}[LocalAppDataFolder]Programs\Blume' $null
+    Add-MsiCtrl 'WelcomeDlg' 'Desc3'       'Text'       20 128 330 26 65539 $null 'Automatically adds blume.exe to your user PATH and sets BLUME_HOME (no admin rights required).' $null
+    Add-MsiCtrl 'WelcomeDlg' 'BottomLine'  'Line'        0 186 370  2     1 $null $null $null
+    Add-MsiCtrl 'WelcomeDlg' 'InstallBtn'  'PushButton' 236 198 56 17     3 $null '&Install' 'CancelBtn'
+    Add-MsiCtrl 'WelcomeDlg' 'CancelBtn'   'PushButton' 300 198 56 17     3 $null 'Cancel'   'InstallBtn'
+    Add-MsiEvt  'WelcomeDlg' 'InstallBtn'  'EndDialog' 'Return' '1' 1
+    Add-MsiEvt  'WelcomeDlg' 'CancelBtn'   'EndDialog' 'Exit'   '1' 1
+
+    # --- 2. MaintenanceDlg (Shown when Blume is already installed: Repair / Uninstall) ---
+    Exec-MsiSql $db "INSERT INTO ``Dialog`` (``Dialog``, ``HCentering``, ``VCentering``, ``Width``, ``Height``, ``Attributes``, ``Title``, ``Control_First``, ``Control_Default``, ``Control_Cancel``) VALUES ('MaintenanceDlg', 50, 50, 370, 230, 3, 'Blume Programming Language $Version Setup', 'RepairBtn', 'RepairBtn', 'CancelBtn')"
+    Add-MsiCtrl 'MaintenanceDlg' 'Title'      'Text'       20  18 330 24 65539 $null '{\TitleFont}Blume Programming Language $Version' $null
+    Add-MsiCtrl 'MaintenanceDlg' 'TopLine'    'Line'        0  48 370  2     1 $null $null $null
+    Add-MsiCtrl 'MaintenanceDlg' 'Desc'       'Text'       20  66 330 40 65539 $null 'Blume Programming Language is already installed on this computer. Choose Repair to reinstall all files and PATH entries, or Uninstall to remove Blume cleanly.' $null
+    Add-MsiCtrl 'MaintenanceDlg' 'BottomLine' 'Line'        0 186 370  2     1 $null $null $null
+    Add-MsiCtrl 'MaintenanceDlg' 'RepairBtn'  'PushButton' 172 198 56 17     3 $null '&Repair'    'RemoveBtn'
+    Add-MsiCtrl 'MaintenanceDlg' 'RemoveBtn'  'PushButton' 236 198 56 17     3 $null '&Uninstall' 'CancelBtn'
+    Add-MsiCtrl 'MaintenanceDlg' 'CancelBtn'  'PushButton' 300 198 56 17     3 $null 'Cancel'     'RepairBtn'
+    Add-MsiEvt  'MaintenanceDlg' 'RepairBtn'  'ReinstallMode' 'omus' '1' 1
+    Add-MsiEvt  'MaintenanceDlg' 'RepairBtn'  'Reinstall'     'ALL'  '1' 2
+    Add-MsiEvt  'MaintenanceDlg' 'RepairBtn'  'EndDialog'     'Return' '1' 3
+    Add-MsiEvt  'MaintenanceDlg' 'RemoveBtn'  'Remove'        'ALL'  '1' 1
+    Add-MsiEvt  'MaintenanceDlg' 'RemoveBtn'  'EndDialog'     'Return' '1' 2
+    Add-MsiEvt  'MaintenanceDlg' 'CancelBtn'  'EndDialog'     'Exit'   '1' 1
+
+    # --- 3. ProgressDlg (Modeless live progress bar during ExecuteAction) ---
+    Exec-MsiSql $db "INSERT INTO ``Dialog`` (``Dialog``, ``HCentering``, ``VCentering``, ``Width``, ``Height``, ``Attributes``, ``Title``, ``Control_First``, ``Control_Default``, ``Control_Cancel``) VALUES ('ProgressDlg', 50, 50, 370, 230, 1, 'Blume Programming Language $Version Setup', 'CancelBtn', 'CancelBtn', 'CancelBtn')"
+    Add-MsiCtrl 'ProgressDlg' 'Title'       'Text'        20  18 330 24 65539 $null '{\TitleFont}Installing Blume Programming Language...' $null
+    Add-MsiCtrl 'ProgressDlg' 'TopLine'     'Line'         0  48 370  2     1 $null $null $null
+    Add-MsiCtrl 'ProgressDlg' 'StatusText'  'Text'        20  76 330 18 65539 $null 'Please wait while Windows Installer configures Blume...' $null
+    Add-MsiCtrl 'ProgressDlg' 'ProgressBar' 'ProgressBar' 20 102 330 14 65537 $null 'Progress done' $null
+    Add-MsiCtrl 'ProgressDlg' 'BottomLine'  'Line'         0 186 370  2     1 $null $null $null
+    Add-MsiCtrl 'ProgressDlg' 'CancelBtn'   'PushButton' 300 198  56 17     3 $null 'Cancel' 'CancelBtn'
+    Add-MsiEvt  'ProgressDlg' 'CancelBtn'   'EndDialog' 'Exit' '1' 1
+    Exec-MsiSql $db "INSERT INTO ``EventMapping`` (``Dialog_``, ``Control_``, ``Event``, ``Attribute``) VALUES ('ProgressDlg', 'ProgressBar', 'SetProgress', 'Progress')"
+    Exec-MsiSql $db "INSERT INTO ``EventMapping`` (``Dialog_``, ``Control_``, ``Event``, ``Attribute``) VALUES ('ProgressDlg', 'StatusText', 'ActionText', 'Text')"
+
+    # --- 4. ExitDlg (Completion dialog — sequence -1) ---
+    Exec-MsiSql $db "INSERT INTO ``Dialog`` (``Dialog``, ``HCentering``, ``VCentering``, ``Width``, ``Height``, ``Attributes``, ``Title``, ``Control_First``, ``Control_Default``, ``Control_Cancel``) VALUES ('ExitDlg', 50, 50, 370, 230, 3, 'Blume Programming Language $Version Setup', 'FinishBtn', 'FinishBtn', 'FinishBtn')"
+    Add-MsiCtrl 'ExitDlg' 'Title'      'Text'       20  18 330 24 65539 $null '{\TitleFont}Setup Complete' $null
+    Add-MsiCtrl 'ExitDlg' 'TopLine'    'Line'        0  48 370  2     1 $null $null $null
+    Add-MsiCtrl 'ExitDlg' 'Desc1'      'Text'       20  66 330 30 65539 $null 'Blume Programming Language $Version has been successfully configured.' $null
+    Add-MsiCtrl 'ExitDlg' 'Desc2'      'Text'       20 104 330 40 65539 $null 'Open a new PowerShell or Terminal window and run:  blume version' $null
+    Add-MsiCtrl 'ExitDlg' 'BottomLine' 'Line'        0 186 370  2     1 $null $null $null
+    Add-MsiCtrl 'ExitDlg' 'FinishBtn'  'PushButton' 300 198 56 17     3 $null '&Finish' 'FinishBtn'
+    Add-MsiEvt  'ExitDlg' 'FinishBtn'  'EndDialog' 'Return' '1' 1
+
+    # --- 5. UserExitDlg (-2), FatalErrorDlg (-3), ErrorDlg ---
+    Exec-MsiSql $db "INSERT INTO ``Dialog`` (``Dialog``, ``HCentering``, ``VCentering``, ``Width``, ``Height``, ``Attributes``, ``Title``, ``Control_First``, ``Control_Default``, ``Control_Cancel``) VALUES ('UserExitDlg', 50, 50, 370, 230, 3, 'Blume Setup Cancelled', 'FinishBtn', 'FinishBtn', 'FinishBtn')"
+    Add-MsiCtrl 'UserExitDlg' 'Title'     'Text'       20  18 330 24 65539 $null '{\TitleFont}Setup Interrupted' $null
+    Add-MsiCtrl 'UserExitDlg' 'Desc'      'Text'       20  66 330 40 65539 $null 'Blume Programming Language setup was cancelled before completion. No changes were made.' $null
+    Add-MsiCtrl 'UserExitDlg' 'FinishBtn' 'PushButton' 300 198 56 17     3 $null '&Close' 'FinishBtn'
+    Add-MsiEvt  'UserExitDlg' 'FinishBtn' 'EndDialog' 'Exit' '1' 1
+
+    Exec-MsiSql $db "INSERT INTO ``Dialog`` (``Dialog``, ``HCentering``, ``VCentering``, ``Width``, ``Height``, ``Attributes``, ``Title``, ``Control_First``, ``Control_Default``, ``Control_Cancel``) VALUES ('FatalErrorDlg', 50, 50, 370, 230, 3, 'Blume Setup Error', 'FinishBtn', 'FinishBtn', 'FinishBtn')"
+    Add-MsiCtrl 'FatalErrorDlg' 'Title'     'Text'       20  18 330 24 65539 $null '{\TitleFont}Setup Ended Prematurely' $null
+    Add-MsiCtrl 'FatalErrorDlg' 'Desc'      'Text'       20  66 330 40 65539 $null 'Blume Programming Language setup ended prematurely because of an error.' $null
+    Add-MsiCtrl 'FatalErrorDlg' 'FinishBtn' 'PushButton' 300 198 56 17     3 $null '&Close' 'FinishBtn'
+    Add-MsiEvt  'FatalErrorDlg' 'FinishBtn' 'EndDialog' 'Exit' '1' 1
+
+    Exec-MsiSql $db "INSERT INTO ``Dialog`` (``Dialog``, ``HCentering``, ``VCentering``, ``Width``, ``Height``, ``Attributes``, ``Title``, ``Control_First``, ``Control_Default``, ``Control_Cancel``) VALUES ('ErrorDlg', 50, 50, 270, 105, 65539, 'Blume Setup Information', 'ErrorText', 'O', 'C')"
+    Add-MsiCtrl 'ErrorDlg' 'ErrorText' 'Text'       18 14 234 52 3 $null 'Information text' 'O'
+    Add-MsiCtrl 'ErrorDlg' 'O'         'PushButton' 106 78 56 17 3 $null 'OK' 'C'
+    Add-MsiCtrl 'ErrorDlg' 'C'         'PushButton' 170 78 56 17 3 $null 'Cancel' 'O'
+    Add-MsiEvt  'ErrorDlg' 'O' 'EndDialog' 'ErrorOk'     '1' 1
+    Add-MsiEvt  'ErrorDlg' 'C' 'EndDialog' 'ErrorCancel' '1' 1
+
+    # ActionText, UIText, and Error tables
+    $actionTexts = @(
+        @('InstallFiles',            'Copying Blume toolchain files...',          'File: [1]'),
+        @('RemoveFiles',             'Removing Blume files...',                   'File: [1]'),
+        @('WriteRegistryValues',     'Writing Blume configuration...',            'Key: [1]'),
+        @('WriteEnvironmentStrings', 'Adding Blume to your user PATH...',         'Name: [1]'),
+        @('RemoveEnvironmentStrings','Removing Blume from your user PATH...',     'Name: [1]'),
+        @('PublishProduct',          'Registering Blume in Windows Installed Apps...', $null)
+    )
+    foreach ($at in $actionTexts) {
+        $tpl = if ($null -eq $at[2]) { "NULL" } else { "'$($at[2])'" }
+        Exec-MsiSql $db "INSERT INTO ``ActionText`` (``Action``, ``Description``, ``Template``) VALUES ('$($at[0])', '$($at[1])', $tpl)"
+    }
+    Exec-MsiSql $db "INSERT INTO ``UIText`` (``Key``, ``Text``) VALUES ('bytes', 'bytes')"
+    Exec-MsiSql $db "INSERT INTO ``UIText`` (``Key``, ``Text``) VALUES ('KB', 'KB')"
+    Exec-MsiSql $db "INSERT INTO ``UIText`` (``Key``, ``Text``) VALUES ('MB', 'MB')"
+    Exec-MsiSql $db "INSERT INTO ``Error`` (``Error``, ``Message``) VALUES (0, '{{Fatal error: }}')"
+    Exec-MsiSql $db "INSERT INTO ``Error`` (``Error``, ``Message``) VALUES (1707, 'Installation operation completed successfully.')"
+    Exec-MsiSql $db "INSERT INTO ``Error`` (``Error``, ``Message``) VALUES (1708, 'Installation operation failed.')"
+    Exec-MsiSql $db "INSERT INTO ``Error`` (``Error``, ``Message``) VALUES (1709, 'Product: [2] -- [3]')"
+    Exec-MsiSql $db "INSERT INTO ``Error`` (``Error``, ``Message``) VALUES (1728, 'Configuration completed successfully.')"
+
+    # Full Interactive InstallUISequence
     $uiSeq = @(
-        @('CostInitialize', 800),
-        @('FileCost',       900),
-        @('CostFinalize',  1000),
-        @('ExecuteAction', 1300)
+        @('FatalErrorDlg',  $null,            -3),
+        @('UserExitDlg',    $null,            -2),
+        @('ExitDlg',        $null,            -1),
+        @('CostInitialize', $null,           800),
+        @('FileCost',       $null,           900),
+        @('CostFinalize',   $null,          1000),
+        @('WelcomeDlg',     'NOT Installed',1200),
+        @('MaintenanceDlg', 'Installed',    1250),
+        @('ProgressDlg',    $null,          1290),
+        @('ExecuteAction',  $null,          1300)
     )
     foreach ($item in $uiSeq) {
-        Exec-MsiSql $db "INSERT INTO ``InstallUISequence`` (``Action``, ``Condition``, ``Sequence``) VALUES ('$($item[0])', NULL, $($item[1]))"
+        $cond = if ($null -eq $item[1]) { "NULL" } else { "'$($item[1])'" }
+        Exec-MsiSql $db "INSERT INTO ``InstallUISequence`` (``Action``, ``Condition``, ``Sequence``) VALUES ('$($item[0])', $cond, $($item[2]))"
     }
 
     # Standard AdminExecuteSequence & AdminUISequence (supports msiexec /a extraction)
@@ -326,7 +455,7 @@ try {
     foreach ($item in $adminSeq) {
         Exec-MsiSql $db "INSERT INTO ``AdminExecuteSequence`` (``Action``, ``Condition``, ``Sequence``) VALUES ('$($item[0])', NULL, $($item[1]))"
     }
-    foreach ($item in $uiSeq) {
+    foreach ($item in @(@('CostInitialize', 800), @('FileCost', 900), @('CostFinalize', 1000), @('ExecuteAction', 1300))) {
         Exec-MsiSql $db "INSERT INTO ``AdminUISequence`` (``Action``, ``Condition``, ``Sequence``) VALUES ('$($item[0])', NULL, $($item[1]))"
     }
 
