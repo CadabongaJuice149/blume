@@ -33,14 +33,21 @@ func printUsage() {
 
 func findProjectRoot() -> String {
     let fm = FileManager.default
+    // 1. Explicit BLUME_HOME environment variable (set by Windows MSI installer)
+    if let envHome = ProcessInfo.processInfo.environment["BLUME_HOME"], !envHome.isEmpty {
+        let jar = (envHome as NSString).appendingPathComponent("middleend/build/blume-middleend.jar")
+        if fm.fileExists(atPath: jar) { return envHome }
+    }
+    // 2. Check current working directory and parents
     var cur = fm.currentDirectoryPath
     for _ in 0..<6 {
         let jar = (cur as NSString).appendingPathComponent("middleend/build/blume-middleend.jar")
         if fm.fileExists(atPath: jar) { return cur }
         cur = (cur as NSString).deletingLastPathComponent
     }
-    // Check relative to executable path
-    if let exe = CommandLine.arguments.first {
+    // 3. Resolve actual executable path (works reliably even when launched via PATH)
+    let exeCandidates = [Bundle.main.executablePath, CommandLine.arguments.first].compactMap { $0 }
+    for exe in exeCandidates {
         var dir = (exe as NSString).deletingLastPathComponent
         for _ in 0..<6 {
             let jar = (dir as NSString).appendingPathComponent("middleend/build/blume-middleend.jar")
