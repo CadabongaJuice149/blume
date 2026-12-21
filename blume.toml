@@ -1,0 +1,13 @@
+[package]
+name = "blume"
+version = "1.0.0"
+edition = "2026"
+description = "Blume programming language — Swift/Kotlin-influenced, self-hosted, embedded, universal, and strictly C-free"
+c_free = true
+
+[bootstrap]
+swift_frontend = "35%"
+kotlin_middleend = "35%"
+assembly_backend = "20%"
+llvm_ir = "10%"
+c_family = "0%"

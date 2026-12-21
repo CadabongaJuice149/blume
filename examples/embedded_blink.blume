@@ -1,0 +1,26 @@
+module examples.embedded_blink
+
+/// Embedded Bare-Metal MCU Example (`--embedded --target embedded-arm64`).
+/// Zero OS, zero Cycle GC, zero M:N scheduler, deterministic O(1) execution.
+@embedded
+pub fn toggle_gpio_pin(reg_addr: UInt64, current_state: Int) -> Int
+    requires current_state == 0 || current_state == 1
+    ensures (next) next == 0 || next == 1
+{
+    val next = if current_state == 0 { 1 } else { 0 }
+    mmio_write(reg_addr, next)
+    return next
+}
+
+@embedded
+pub fn main() -> Int {
+    var led = 0
+    var i = 0
+    while i < 4
+        invariant led == 0 || led == 1
+    {
+        led = toggle_gpio_pin(0x40020014, led)
+        i += 1
+    }
+    return led
+}

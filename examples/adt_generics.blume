@@ -1,0 +1,54 @@
+module examples.adt_generics
+
+/// Demonstrates Swift/Kotlin ergonomics: structs, ARC classes, enums + exhaustive match,
+/// non-null-by-default + nullable T? with Elvis (?:), and closures (λ-lifted in BUMIR).
+pub enum Shape {
+    case Circle(Int)
+    case Rect(Int, Int)
+    case Empty
+}
+
+pub class BoxedMetric {
+    pub var score: Int
+}
+
+pub fn shape_area_approx(s: Shape) -> Int {
+    return match s {
+        Shape.Circle(r) => 3 * r * r,
+        Shape.Rect(w, h) => w * h,
+        Shape.Empty => 0
+    }
+}
+
+pub fn main() -> Int {
+    // Exhaustive ADT matching
+    val a1 = shape_area_approx(Shape.Rect(6, 7))
+    val a2 = shape_area_approx(Shape.Circle(4))
+    println("Rect(6,7) area:")
+    println(a1)
+    println("Circle(4) approx area:")
+    println(a2)
+
+    // Kotlin-style null safety with Elvis operator
+    val maybeVal: Int? = nil
+    val fallback = maybeVal ?: 99
+    println("Elvis fallback:")
+    println(fallback)
+
+    // ARC-managed heap class
+    val metric = BoxedMetric { score: 10 }
+    metric.score = metric.score + 32
+    println("ARC BoxedMetric score:")
+    println(metric.score)
+
+    // First-class closure (λ node lifted by Middle-end Optimizer)
+    val base = 100
+    val addBase = { x: Int => x + base }
+    println("Closure addBase(23):")
+    println(addBase(23))
+
+    val swept = gc_collect()
+    println("Cycle GC reclaimed:")
+    println(swept)
+    return 0
+}

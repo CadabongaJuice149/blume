@@ -1,0 +1,11 @@
+module blume.runtime.contracts.residual
+
+/// Λ/Ω Runtime Residual Contract Handler.
+/// All obligations proved statically by Ω are completely erased before codegen
+/// (zero runtime overhead). Only functions explicitly annotated `@runtime_check`
+/// retain residual checks that trap here if violated at runtime.
+pub fn check_residual(condition: Bool, message: String) {
+    if !condition {
+        panic(message)
+    }
+}

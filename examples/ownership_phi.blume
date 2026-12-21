@@ -1,0 +1,36 @@
+module examples.ownership_phi
+
+/// Demonstrates Φ static ownership, move semantics, shared &T borrows,
+/// exclusive &mut T borrows, and region lifetimes — all with zero runtime overhead!
+@linear
+pub struct Buffer {
+    pub var size: Int
+    pub var checksum: Int
+}
+
+fn inspect_size<'a>(buf: &'a Buffer) -> Int {
+    return buf.size
+}
+
+fn consume_buffer(own buf: Buffer) -> Int {
+    return buf.size + buf.checksum
+}
+
+pub fn main() -> Int {
+    val b = Buffer { size: 64, checksum: 7 }
+    // Shared immutable borrows (&T) can coexist cleanly
+    val r1 = &b
+    val r2 = &b
+    val s1 = inspect_size(r1)
+    val s2 = inspect_size(r2)
+    println("Borrowed sizes:")
+    println(s1)
+    println(s2)
+
+    // Explicit ownership transfer (move)
+    val b2 = Buffer { size: 100, checksum: 23 }
+    val total = consume_buffer(move b2)
+    println("Consumed total:")
+    println(total)
+    return 0
+}

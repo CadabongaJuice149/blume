@@ -1,0 +1,9 @@
+module tests.fail.phi_mut_alias
+
+/// MUST FAIL Φ BORROW CHECK with Φ003 Exclusive Mutable Borrow Conflict!
+pub fn main() -> Int {
+    var x = 10
+    val m1 = &mut x
+    val m2 = &mut x
+    return 0
+}

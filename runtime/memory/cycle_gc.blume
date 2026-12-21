@@ -1,0 +1,36 @@
+module blume.runtime.memory.cycle_gc
+
+/// Bacon-Rajan Trial-Deletion Cycle Collector (GC).
+/// Runs alongside Swift-style ARC to reclaim cyclic `class` reference graphs.
+/// Automatically disabled when compiling with `--embedded` for small MCUs.
+pub enum GcColor {
+    case Black   // In use or free
+    case Purple  // Possible root of a reference cycle
+    case Gray    // Candidate member of a cycle undergoing trial deletion
+    case White   // Confirmed garbage member of a cycle
+}
+
+pub struct GcNode {
+    pub var id: Int
+    pub var rc: Int
+    pub var color: GcColor
+    pub var buffered: Bool
+}
+
+/// Transition rule for marking a possible cycle root on decrement when rc > 0.
+pub fn next_color_on_decrement(current_rc: Int) -> GcColor
+    requires current_rc >= 0
+{
+    if current_rc == 0 {
+        return GcColor.Black
+    }
+    return GcColor.Purple
+}
+
+/// Returns the number of reclaimed cycle objects in a trial-deletion sweep step.
+pub fn trial_sweep_count(white_nodes: Int) -> Int
+    requires white_nodes >= 0
+    ensures (r) r >= 0
+{
+    return white_nodes
+}

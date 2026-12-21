@@ -1,0 +1,18 @@
+module tests.fail.phi_use_after_move
+
+@linear
+pub struct SecretKey {
+    pub var bits: Int
+}
+
+fn destroy(own k: SecretKey) -> Int {
+    return k.bits
+}
+
+/// MUST FAIL Φ BORROW CHECK with Φ001 Use-After-Move!
+pub fn main() -> Int {
+    val k = SecretKey { bits: 256 }
+    val a = destroy(move k)
+    val b = destroy(k)
+    return a + b
+}

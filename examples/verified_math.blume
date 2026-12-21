@@ -1,0 +1,51 @@
+module examples.verified_math
+
+/// Refinement types backed by Λ formal logic and proved statically by Ω.
+pub typealias NonZero = { d: Int | d != 0 }
+pub typealias Positive = { x: Int | x > 0 }
+
+/// Ω statically proves result > 1 given x > 0, and erases the proof before codegen.
+pub fn inc_positive(x: Int) -> Int
+    requires x > 0
+    ensures (r) r > 1
+{
+    return x + 1
+}
+
+/// Ω statically proves result is clamped to [lo, hi].
+pub fn clamp(x: Int, lo: Int, hi: Int) -> Int
+    requires lo <= hi
+    ensures (r) r >= lo && r <= hi
+{
+    if x < lo { return lo }
+    if x > hi { return hi }
+    return x
+}
+
+/// Ω statically discharges the division-by-zero obligation from NonZero refinement!
+pub fn safe_div(a: Int, b: NonZero) -> Int {
+    return a / b
+}
+
+/// Pure mathematical lemma — verified by Ω and completely erased before codegen!
+lemma bounded_sum_positive(a: Int, b: Int)
+    requires a > 0 && b >= 0
+    ensures a + b > 0
+{
+    proof {
+        assert a + b >= a
+    }
+}
+
+pub fn main() -> Int {
+    val p = inc_positive(41)
+    val c = clamp(150, 0, 100)
+    val q = safe_div(84, 2)
+    println("Verified inc_positive(41):")
+    println(p)
+    println("Verified clamp(150, 0, 100):")
+    println(c)
+    println("Verified safe_div(84, 2):")
+    println(q)
+    return 0
+}

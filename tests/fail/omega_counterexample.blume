@@ -1,0 +1,9 @@
+module tests.fail.omega_counterexample
+
+/// MUST FAIL Ω VERIFICATION with a concrete counterexample: x = 0!
+pub fn broken_positive(x: Int) -> Int
+    requires x >= 0
+    ensures (r) r > 0
+{
+    return x
+}

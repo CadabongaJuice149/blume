@@ -1,0 +1,30 @@
+module blume.runtime.pal.platform
+
+/// OS / Hardware / Bare-Metal Platform Abstraction Layer (PAL).
+/// Strict No-C Policy:
+///  - Linux: raw syscalls (`SYS_write`, `SYS_mmap`, `SYS_exit`)
+///  - Windows: direct `kernel32.dll` / `ntdll.dll` binary interface
+///  - macOS: direct `libSystem.B.dylib` binary interface
+///  - Embedded MCU: bare-metal MMIO + static SRAM arena (no OS, no GC)
+pub enum PlatformTarget {
+    case WindowsX64
+    case LinuxX64
+    case LinuxArm64
+    case MacOsArm64
+    case EmbeddedMcu
+}
+
+pub fn supports_cycle_gc(target: PlatformTarget) -> Bool {
+    match target {
+        PlatformTarget.EmbeddedMcu => false,
+        _ => true
+    }
+}
+
+pub fn uses_raw_syscalls(target: PlatformTarget) -> Bool {
+    match target {
+        PlatformTarget.LinuxX64 => true,
+        PlatformTarget.LinuxArm64 => true,
+        _ => false
+    }
+}

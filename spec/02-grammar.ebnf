@@ -1,0 +1,163 @@
+(* ============================================================================
+   Blume Programming Language — Formal EBNF Syntax Grammar (Stage 0)
+   Influenced by Swift and Kotlin; includes Φ borrows/lifetimes & Λ math logic.
+   ============================================================================ *)
+
+Program         = { ModuleDecl } { ImportDecl } { TopLevelDecl } EOF ;
+
+ModuleDecl      = "module" QualifiedIdent [ ";" ] ;
+ImportDecl      = "import" QualifiedIdent [ "as" Ident ] [ ";" ] ;
+
+TopLevelDecl    = { Attribute } [ Visibility ] (
+                    FnDecl
+                  | StructDecl
+                  | ClassDecl
+                  | EnumDecl
+                  | ProtocolDecl
+                  | TypeAliasDecl
+                  | LemmaDecl
+                  | VarDecl
+                  ) ;
+
+Attribute       = "@" Ident [ "(" [ ArgList ] ")" ] ;
+Visibility      = "pub" | "internal" | "private" ;
+
+(* --- Functions & Formal Λ Contracts --- *)
+FnDecl          = [ "async" ] "fn" Ident [ GenericParams ]
+                  "(" [ ParamList ] ")"
+                  [ "throws" ] [ "->" TypeExpr ]
+                  { ContractClause }
+                  ( Block | "=" Expr [ ";" ] ) ;
+
+GenericParams   = "<" GenericParam { "," GenericParam } ">" ;
+GenericParam    = LifetimeIdent | Ident [ ":" TypeExpr ] ;
+
+ParamList       = Param { "," Param } ;
+Param           = [ "own" | "borrow" | "mut" ] Ident ":" TypeExpr [ "=" Expr ] ;
+
+ContractClause  = "requires" Expr
+                | "ensures" [ "(" Ident ")" ] Expr
+                | "decreases" Expr ;
+
+LemmaDecl       = "lemma" Ident [ GenericParams ]
+                  "(" [ ParamList ] ")"
+                  { ContractClause }
+                  Block ;
+
+(* --- Type Declarations --- *)
+StructDecl      = "struct" Ident [ GenericParams ] [ ":" TypeList ]
+                  "{" { StructMember } "}" ;
+
+ClassDecl       = "class" Ident [ GenericParams ] [ ":" TypeList ]
+                  "{" { ClassMember } "}" ;
+
+StructMember    = { Attribute } [ Visibility ] ( FieldDecl | FnDecl | InvariantClause ) ;
+ClassMember     = { Attribute } [ Visibility ] ( FieldDecl | FnDecl | InvariantClause ) ;
+FieldDecl       = ( "val" | "var" ) Ident ":" TypeExpr [ "=" Expr ] [ ";" ] ;
+InvariantClause = "invariant" Expr [ ";" ] ;
+
+EnumDecl        = "enum" Ident [ GenericParams ] "{" { EnumCase } "}" ;
+EnumCase        = "case" Ident [ "(" TypeList ")" ] [ ";" ] ;
+
+ProtocolDecl    = "protocol" Ident [ GenericParams ] "{" { ProtocolMember } "}" ;
+ProtocolMember  = "fn" Ident [ GenericParams ] "(" [ ParamList ] ")"
+                  [ "throws" ] [ "->" TypeExpr ] { ContractClause } [ ";" ] ;
+
+TypeAliasDecl   = "typealias" Ident [ GenericParams ] "=" TypeExpr [ ";" ] ;
+
+(* --- Types (Swift/Kotlin null-safety + Φ borrows + Λ refinement types) --- *)
+TypeExpr        = RefinementType
+                | BorrowType
+                | FunctionType
+                | OptionalType ;
+
+RefinementType  = "{" Ident ":" TypeExpr "|" Expr "}" ;
+BorrowType      = "&" [ LifetimeIdent ] [ "mut" ] TypeExpr ;
+FunctionType    = "(" [ TypeList ] ")" [ "throws" ] "->" TypeExpr ;
+OptionalType    = PrimaryType [ "?" ] ;
+PrimaryType     = QualifiedIdent [ "<" TypeList ">" ]
+                | "[" TypeExpr "]"
+                | "(" TypeExpr ")" ;
+TypeList        = TypeExpr { "," TypeExpr } ;
+
+(* --- Statements --- *)
+Block           = "{" { Stmt } "}" ;
+
+Stmt            = VarDecl
+                | ReturnStmt
+                | WhileStmt
+                | ForStmt
+                | GuardStmt
+                | AssertStmt
+                | ProofBlock
+                | DeferStmt
+                | ExprStmt ;
+
+VarDecl         = ( "val" | "var" ) Ident [ ":" TypeExpr ] "=" Expr [ ";" ] ;
+ReturnStmt      = "return" [ Expr ] [ ";" ] ;
+WhileStmt       = "while" Expr { "invariant" Expr } Block ;
+ForStmt         = "for" Ident "in" Expr Block ;
+GuardStmt       = "guard" Expr "else" Block ;
+AssertStmt      = ( "assert" | "assume" ) Expr [ "," StringLit ] [ ";" ] ;
+ProofBlock      = "proof" Block ;
+DeferStmt       = "defer" Block ;
+ExprStmt        = Expr [ ";" ] ;
+
+(* --- Expressions (Pratt precedence climbing, lowest to highest) --- *)
+Expr            = AssignExpr ;
+AssignExpr      = ImpliesExpr [ ( "=" | "+=" | "-=" | "*=" | "/=" ) AssignExpr ] ;
+ImpliesExpr     = ElvisExpr [ ( "==>" | "<=>" ) ImpliesExpr ] ;
+ElvisExpr       = LogicOrExpr [ "?:" ElvisExpr ] ;
+LogicOrExpr     = LogicAndExpr { "||" LogicAndExpr } ;
+LogicAndExpr    = EqualityExpr { "&&" EqualityExpr } ;
+EqualityExpr    = RelExpr { ( "==" | "!=" ) RelExpr } ;
+RelExpr         = RangeExpr { ( "<" | "<=" | ">" | ">=" ) RangeExpr } ;
+RangeExpr       = AddExpr [ ( ".." | "..=" ) AddExpr ] ;
+AddExpr         = MulExpr { ( "+" | "-" ) MulExpr } ;
+MulExpr         = UnaryExpr { ( "*" | "/" | "%" ) UnaryExpr } ;
+
+UnaryExpr       = ( "-" | "!" | "&" [ "mut" ] | "move" | "try" | "await" | "spawn" ) UnaryExpr
+                | PostfixExpr ;
+
+PostfixExpr     = PrimaryExpr {
+                    "(" [ ArgList ] ")"
+                  | "[" Expr "]"
+                  | "." Ident
+                  | "?." Ident
+                  | "!!"
+                  } ;
+
+ArgList         = Arg { "," Arg } ;
+Arg             = [ Ident ":" ] Expr ;
+
+PrimaryExpr     = IntLit | FloatLit | StringLit | BoolLit | "nil"
+                | Ident
+                | IfExpr
+                | MatchExpr
+                | LambdaExpr
+                | ArrayLit
+                | StructLit
+                | QuantifierExpr
+                | Block
+                | "(" Expr ")" ;
+
+IfExpr          = "if" Expr Block [ "else" ( IfExpr | Block ) ] ;
+MatchExpr       = "match" Expr "{" { MatchArm } "}" ;
+MatchArm        = Pattern [ "if" Expr ] "=>" ( Expr | Block ) [ "," ] ;
+Pattern         = "_" | IntLit | BoolLit | StringLit | "nil"
+                | Ident [ "(" [ Ident { "," Ident } ] ")" ] ;
+
+LambdaExpr      = "{" [ ParamList "=>" ] { Stmt } "}" ;
+ArrayLit        = "[" [ Expr { "," Expr } ] "]" ;
+StructLit       = QualifiedIdent "{" [ FieldInit { "," FieldInit } ] "}" ;
+FieldInit       = Ident ":" Expr ;
+QuantifierExpr  = ( "forall" | "exists" | "∀" | "∃" ) Ident ":" TypeExpr "." Expr ;
+
+(* --- Lexical Grammar --- *)
+QualifiedIdent  = Ident { "." Ident } ;
+LifetimeIdent   = "'" Ident ;
+Ident           = ( Letter | "_" ) { Letter | Digit | "_" } ;
+IntLit          = Digit { Digit | "_" } ;
+FloatLit        = Digit { Digit } "." Digit { Digit } ;
+StringLit       = '"' { Char | EscapeSeq } '"' ;
+BoolLit         = "true" | "false" ;

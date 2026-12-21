@@ -1,0 +1,7 @@
+module tests.fail.phi_dangling_lifetime
+
+/// MUST FAIL Φ LIFETIME CHECK with Φ006 Dangling Reference on Return!
+pub fn bad_ref() -> &Int {
+    val local = 42
+    return &local
+}

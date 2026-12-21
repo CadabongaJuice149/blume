@@ -1,0 +1,33 @@
+module blume.runtime.memory.arc
+
+/// Swift-style Automatic Reference Counting (ARC) header and operations.
+/// Every heap `class` object carries a 16-byte header: [strong_rc, flags].
+pub struct ArcHeader {
+    pub var strong_rc: Int
+    pub var weak_rc: Int
+    pub var gc_color: Int
+    invariant strong_rc >= 0
+}
+
+/// Computes the next strong reference count on retain (proved strictly positive by Ω).
+pub fn arc_retain_count(current_rc: Int) -> Int
+    requires current_rc >= 1
+    ensures (r) r == current_rc + 1 && r >= 2
+{
+    return current_rc + 1
+}
+
+/// Computes the next strong reference count on release (proved non-negative by Ω).
+pub fn arc_release_count(current_rc: Int) -> Int
+    requires current_rc >= 1
+    ensures (r) r == current_rc - 1 && r >= 0
+{
+    return current_rc - 1
+}
+
+/// Returns true when an object's strong count drops to zero and should be reclaimed.
+pub fn arc_should_dealloc(next_rc: Int) -> Bool
+    requires next_rc >= 0
+{
+    return next_rc == 0
+}

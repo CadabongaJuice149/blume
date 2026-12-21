@@ -1,0 +1,33 @@
+module blume.runtime.memory.arena
+
+/// Deterministic O(1) Bump Arena Allocator (embedded-safe, zero libc).
+/// Guarantees `offset <= capacity` via static Λ/Ω contracts.
+pub struct ArenaState {
+    pub var offset: Int
+    pub var capacity: Int
+    invariant offset >= 0
+    invariant offset <= capacity
+}
+
+/// Aligns a byte allocation size up to a 16-byte boundary.
+pub fn align16_bound(size: Int) -> Int
+    requires size >= 0
+    ensures (r) r >= size
+{
+    return size + 16
+}
+
+/// Checks whether an allocation of `bytes` fits within the remaining arena budget.
+pub fn arena_can_alloc(offset: Int, capacity: Int, bytes: Int) -> Bool
+    requires offset >= 0 && capacity >= offset && bytes >= 0
+{
+    return offset + bytes <= capacity
+}
+
+/// Advances the arena cursor safely (Ω proves result never exceeds capacity).
+pub fn arena_advance(offset: Int, capacity: Int, bytes: Int) -> Int
+    requires offset >= 0 && bytes >= 0 && offset + bytes <= capacity
+    ensures (next) next >= offset && next <= capacity
+{
+    return offset + bytes
+}

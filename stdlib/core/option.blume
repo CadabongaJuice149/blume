@@ -1,0 +1,25 @@
+module blume.core.option
+
+/// Embedded-safe Core Library: Option<T>, Result<T, E>, Ordering.
+/// Zero heap allocation, zero GC, zero OS dependencies.
+pub enum Option<T> {
+    case Some(T)
+    case None
+}
+
+pub enum Result<T, E> {
+    case Ok(T)
+    case Err(E)
+}
+
+pub enum Ordering {
+    case Less
+    case Equal
+    case Greater
+}
+
+pub fn compare_int(a: Int, b: Int) -> Ordering {
+    if a < b { return Ordering.Less }
+    if a > b { return Ordering.Greater }
+    return Ordering.Equal
+}

@@ -1,0 +1,7 @@
+module tests.fail.type_null_safety
+
+/// MUST FAIL TypeChecker with T002 Null Safety Violation!
+pub fn main() -> Int {
+    val nonNull: Int = nil
+    return nonNull
+}

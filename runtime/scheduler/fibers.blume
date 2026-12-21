@@ -1,0 +1,36 @@
+module blume.runtime.scheduler.fibers
+
+/// M:N Cooperative Fiber / Task Scheduler.
+/// Multiplexes M lightweight Blume fibers onto N OS worker threads using
+/// pure Assembly context switches (`blume_fiber_switch`). Optional on bare-metal.
+pub enum FiberState {
+    case Ready
+    case Running
+    case Suspended
+    case Completed
+}
+
+pub struct FiberTask {
+    pub var id: Int
+    pub var state: FiberState
+    pub var stack_bytes: Int
+    pub var priority: Int
+}
+
+/// Computes the next round-robin worker queue index (Ω proves bounds safety).
+pub fn next_worker_index(current: Int, worker_count: Int) -> Int
+    requires worker_count > 0 && current >= 0 && current < worker_count
+    ensures (next) next >= 0 && next < worker_count
+{
+    if current + 1 == worker_count {
+        return 0
+    }
+    return current + 1
+}
+
+/// Default fiber stack size (64 KiB).
+pub fn default_fiber_stack_bytes() -> Int
+    ensures (r) r == 65536
+{
+    return 65536
+}

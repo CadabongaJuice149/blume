@@ -1,0 +1,53 @@
+module blume.core.math
+
+/// Embedded-safe Formally Verified Core Math Library.
+/// Every contract below is statically discharged by Blume's Ω verifier and erased before codegen!
+pub typealias NonZero = { d: Int | d != 0 }
+pub typealias NonNeg  = { n: Int | n >= 0 }
+
+/// Verified absolute value: Ω proves result is always >= 0.
+pub fn abs_verified(x: Int) -> NonNeg
+    ensures (r) r >= 0
+{
+    if x < 0 {
+        return -x
+    }
+    return x
+}
+
+/// Verified clamping: Ω proves result always lies inside [lo, hi].
+pub fn clamp(x: Int, lo: Int, hi: Int) -> Int
+    requires lo <= hi
+    ensures (r) r >= lo && r <= hi
+{
+    if x < lo { return lo }
+    if x > hi { return hi }
+    return x
+}
+
+/// Verified division: NonZero refinement proves denominator != 0 statically!
+pub fn safe_div(a: Int, b: NonZero) -> Int {
+    return a / b
+}
+
+/// Verified maximum of two integers.
+pub fn max_verified(a: Int, b: Int) -> Int
+    ensures (r) r >= a && r >= b
+{
+    if a >= b { return a }
+    return b
+}
+
+/// Verified minimum of two integers.
+pub fn min_verified(a: Int, b: Int) -> Int
+    ensures (r) r <= a && r <= b
+{
+    if a <= b { return a }
+    return b
+}
+
+/// Formal mathematical lemma (completely erased at compile time after Ω verification!).
+lemma triangle_shift(a: Int, b: Int)
+    requires a >= 0 && b >= 0
+    ensures a + b >= a && a + b >= b
+{}

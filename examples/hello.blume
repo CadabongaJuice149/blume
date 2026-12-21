@@ -1,0 +1,9 @@
+module examples.hello
+
+/// Classic Blume entry point — compiles to a standalone C-free PE32+ / ELF64 / Mach-O executable.
+pub fn main() -> Int {
+    println("Hello from Blume! (0% C, 100% Native)")
+    val answer = 21 + 21
+    println(answer)
+    return 0
+}

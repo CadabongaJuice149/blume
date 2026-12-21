@@ -1,0 +1,30 @@
+module tests.pass.unit_suite
+
+fn verified_double(x: Int) -> Int
+    requires x > 0
+    ensures (r) r == 2 * x && r >= 2
+{
+    return x + x
+}
+
+@test
+fn test_verified_double() {
+    val r = verified_double(21)
+    assert r == 42, "21 * 2 must equal 42"
+}
+
+@test
+fn test_elvis_null_safety() {
+    val n: Int? = nil
+    val v = n ?: 123
+    assert v == 123, "Elvis fallback must return 123"
+}
+
+@test
+fn test_range_loop_sum() {
+    var total = 0
+    for i in 1..=5 {
+        total += i
+    }
+    assert total == 15, "sum 1..=5 must be 15"
+}

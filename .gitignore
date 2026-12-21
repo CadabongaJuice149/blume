@@ -1,0 +1,28 @@
+# Build outputs & caches
+build/
+frontend/.build/
+middleend/build/
+
+# Compiled binaries & intermediate artifacts
+*.exe
+*.dll
+*.lib
+*.exp
+*.obj
+*.o
+*.jar
+*.elf
+*.macho
+*.dwarf
+*.pdb
+*.bumir
+*.bast.json
+*.zip
+
+# Keep hand-written LLVM IR runtime, ignore generated LLVM IR outputs in build/
+# OS & editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

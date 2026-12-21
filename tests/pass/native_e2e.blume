@@ -1,0 +1,52 @@
+module tests.pass.native_e2e
+
+/// End-to-end native compilation & execution test:
+/// Tests arithmetic, SSA φ loops, recursion, ARC class allocation + field store/load,
+/// closures (λ-lifting), small-fn inlining, and Ω-verified contracts compiled straight
+/// to a standalone C-free Windows PE32+ .exe!
+pub class Acc {
+    pub var total: Int
+}
+
+fn add_inline(a: Int, b: Int) -> Int {
+    return a + b
+}
+
+fn fib(n: Int) -> Int {
+    if n <= 1 { return n }
+    return fib(n - 1) + fib(n - 2)
+}
+
+fn sum_to(n: Int) -> Int
+    requires n >= 0
+    ensures (r) r >= 0
+{
+    var s = 0
+    var i = 1
+    while i <= n
+        invariant s >= 0 && i >= 1
+    {
+        s = s + i
+        i = i + 1
+    }
+    return s
+}
+
+pub fn main() -> Int {
+    println("BLUME_NATIVE_OK")
+    val f10 = fib(10)
+    println(f10)
+
+    val s10 = sum_to(10)
+    println(s10)
+
+    val acc = Acc { total: 40 }
+    acc.total = add_inline(acc.total, 2)
+    println(acc.total)
+
+    val offset = 7
+    val adder = { x: Int => x + offset }
+    val lamRes = adder(35)
+    println(lamRes)
+    return 0
+}
