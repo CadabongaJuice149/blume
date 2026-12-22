@@ -281,22 +281,43 @@ case "lint":
     }
 
 case "test":
-    let targetPath = rest.first ?? "."
     let fm = FileManager.default
-    var isDir: ObjCBool = false
     var files: [String] = []
-    if fm.fileExists(atPath: targetPath, isDirectory: &isDir), isDir.boolValue {
-        if let en = fm.enumerator(atPath: targetPath) {
-            for case let rel as String in en where rel.hasSuffix(".blume") {
-                files.append((targetPath as NSString).appendingPathComponent(rel))
+    if let explicitTarget = rest.first(where: { !$0.hasPrefix("-") }) {
+        files = SafeFileWalker.collectFiles(under: explicitTarget, extensions: ["blume"], extraSkipDirs: ["fail"])
+    } else {
+        let cwd = fm.currentDirectoryPath
+        let testsPassDir = (cwd as NSString).appendingPathComponent("tests/pass")
+        let testsDir = (cwd as NSString).appendingPathComponent("tests")
+        let manifestPath = (cwd as NSString).appendingPathComponent("blume.toml")
+
+        if fm.fileExists(atPath: testsPassDir) {
+            files = SafeFileWalker.collectFiles(under: testsPassDir, extensions: ["blume"])
+        } else if fm.fileExists(atPath: testsDir) {
+            files = SafeFileWalker.collectFiles(under: testsDir, extensions: ["blume"], extraSkipDirs: ["fail"])
+        } else if fm.fileExists(atPath: manifestPath) {
+            files = SafeFileWalker.collectFiles(under: cwd, extensions: ["blume"], extraSkipDirs: ["fail"])
+        } else {
+            // Not in a Blume project (e.g., C:\Users\<name>): check only direct files in cwd (depth 0), never crawl AppData!
+            files = SafeFileWalker.collectFiles(under: cwd, extensions: ["blume"], maxDepth: 0)
+            if files.isEmpty {
+                let bundledTests = (rootDir as NSString).appendingPathComponent("tests/pass")
+                if fm.fileExists(atPath: bundledTests) {
+                    print("[blume test] No blume.toml in '\(cwd)'; running bundled Blume self-tests...")
+                    files = SafeFileWalker.collectFiles(under: bundledTests, extensions: ["blume"])
+                } else {
+                    print("[blume test] No blume.toml or .blume files found in '\(cwd)'. Usage: blume test <file.blume|dir>")
+                    exit(0)
+                }
             }
         }
-    } else {
-        files.append(targetPath)
     }
+
     var passed = 0, failed = 0
     for f in files.sorted() {
         let src = loadSource(f)
+        // Fast pre-filter: only run files containing @test annotations
+        if !src.content.contains("@test") { continue }
         let fe = BlumeFrontend().analyze(source: src, verifyOmega: true)
         if !fe.succeeded {
             print("FAIL \(f) (frontend/Ω errors)")

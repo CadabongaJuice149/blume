@@ -117,16 +117,19 @@ public final class BlumePackageManager {
     }
 
     public func generateSignedLockfile(in dir: String, signingKey: String = "blume-official-v1") throws -> String {
-        let fm = FileManager.default
+        let dirNorm = (dir as NSString).standardizingPath
         var fileHashes: [(String, String)] = []
-        if let enumerator = fm.enumerator(atPath: dir) {
-            for case let rel as String in enumerator {
-                if rel.hasSuffix(".blume") || rel == "blume.toml" {
-                    let full = (dir as NSString).appendingPathComponent(rel)
-                    if let data = try? Data(contentsOf: URL(fileURLWithPath: full)) {
-                        let norm = rel.replacingOccurrences(of: "\\", with: "/")
-                        fileHashes.append((norm, PureSHA256.hashHex(data)))
+        for full in SafeFileWalker.collectFiles(under: dirNorm) {
+            let name = (full as NSString).lastPathComponent
+            if name.hasSuffix(".blume") || name == "blume.toml" {
+                if let data = try? Data(contentsOf: URL(fileURLWithPath: full)) {
+                    var rel = full
+                    if full.hasPrefix(dirNorm) {
+                        rel = String(full.dropFirst(dirNorm.count))
+                        while rel.hasPrefix("\\") || rel.hasPrefix("/") { rel.removeFirst() }
                     }
+                    let norm = rel.replacingOccurrences(of: "\\", with: "/")
+                    fileHashes.append((norm, PureSHA256.hashHex(data)))
                 }
             }
         }

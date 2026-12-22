@@ -101,7 +101,9 @@ try {
         @{ Id = 'BackendLlvmDir';    Parent = 'BackendDir';        Default = 'llvm' },
         @{ Id = 'ExamplesDir';       Parent = 'INSTALLDIR';        Default = 'examples' },
         @{ Id = 'SelfhostDir';       Parent = 'INSTALLDIR';        Default = 'selfhost' },
-        @{ Id = 'SpecDir';           Parent = 'INSTALLDIR';        Default = 'spec' }
+        @{ Id = 'SpecDir';           Parent = 'INSTALLDIR';        Default = 'spec' },
+        @{ Id = 'TestsDir';          Parent = 'INSTALLDIR';        Default = 'tests' },
+        @{ Id = 'TestsPassDir';      Parent = 'TestsDir';          Default = 'pass' }
     )
 
     # 2. Collect all files to package into the MSI
@@ -148,6 +150,7 @@ try {
     Add-DirFiles 'examples' 'ExamplesDir' '*.blume'
     Add-DirFiles 'selfhost' 'SelfhostDir' '*.blume'
     Add-DirFiles 'spec' 'SpecDir' '*'
+    Add-FileSpec (Join-Path $root 'tests\pass\unit_suite.blume') 'TestsPassDir'
 
     Write-Host "  Packaging $($fileSpecs.Count) files into embedded MSZIP cabinet..." -ForegroundColor Gray
 

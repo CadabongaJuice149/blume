@@ -130,23 +130,8 @@ public final class YaraEngine {
     }
 
     public func scanPath(_ path: String, rules: [YaraRule]) -> (filesScanned: Int, matches: [YaraMatch]) {
-        let fm = FileManager.default
-        var isDir: ObjCBool = false
-        guard fm.fileExists(atPath: path, isDirectory: &isDir) else { return (0, []) }
-        var files: [String] = []
-        if isDir.boolValue {
-            if let enumerator = fm.enumerator(atPath: path) {
-                for case let rel as String in enumerator {
-                    if rel.contains(".build") || rel.contains(".git") || rel.hasSuffix(".jar") || rel.hasSuffix(".yar") { continue }
-                    let full = (path as NSString).appendingPathComponent(rel)
-                    var d: ObjCBool = false
-                    if fm.fileExists(atPath: full, isDirectory: &d), !d.boolValue {
-                        files.append(full)
-                    }
-                }
-            }
-        } else {
-            files.append(path)
+        let files = SafeFileWalker.collectFiles(under: path).filter {
+            !$0.hasSuffix(".jar") && !$0.hasSuffix(".yar") && !$0.hasSuffix(".msi") && !$0.hasSuffix(".zip")
         }
 
         var allMatches: [YaraMatch] = []
