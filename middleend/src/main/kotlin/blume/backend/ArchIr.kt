@@ -108,14 +108,38 @@ class ArchSelector(private val target: TargetSpec) {
     }
 
     private fun selectFunction(fn: BumirFunction, strings: MutableMap<String, String>): MachFunction {
-        // Track which SSA regs hold string literals (and their byte length)
-        val strRegLen = HashMap<String, Int>()
+        // Track which SSA regs hold String values (literals, params, copies, phis, and String-returning calls)
+        val strRegs = HashSet<String>()
+        for (p in fn.params) {
+            if (p.type == "String") strRegs.add(p.reg)
+        }
         for (b in fn.blocks) {
+            for (phi in b.phis) {
+                if (phi.type == "String") strRegs.add(phi.dest)
+            }
             for (inst in b.insts) {
-                if (inst is BumirInst.ConstStr) {
-                    strRegLen[inst.dest] = inst.text.toByteArray(Charsets.UTF_8).size
-                } else if (inst is BumirInst.Copy && strRegLen.containsKey(inst.src)) {
-                    strRegLen[inst.dest] = strRegLen[inst.src]!!
+                when (inst) {
+                    is BumirInst.ConstStr -> strRegs.add(inst.dest)
+                    is BumirInst.Copy -> if (inst.src in strRegs) strRegs.add(inst.dest)
+                    is BumirInst.Call -> if (inst.retType == "String" || inst.callee in setOf("str_concat", "str_parent_dir", "env_get", "exe_dir", "cmd_line", "cmd_args_tail", "file_read", "int_to_str", "str_slice")) strRegs.add(inst.dest)
+                    else -> {}
+                }
+            }
+        }
+        // Second pass for Copy/Phi propagation across blocks
+        var changed = true
+        while (changed) {
+            changed = false
+            for (b in fn.blocks) {
+                for (phi in b.phis) {
+                    if (phi.dest !in strRegs && phi.incoming.any { it.second in strRegs }) {
+                        strRegs.add(phi.dest); changed = true
+                    }
+                }
+                for (inst in b.insts) {
+                    if (inst is BumirInst.Copy && inst.src in strRegs && inst.dest !in strRegs) {
+                        strRegs.add(inst.dest); changed = true
+                    }
                 }
             }
         }
@@ -146,18 +170,32 @@ class ArchSelector(private val target: TargetSpec) {
                     is BumirInst.BinOp -> mb.insts.add(MachInst.BinOp(inst.dest, inst.op, inst.lhs, inst.rhs))
                     is BumirInst.Call -> {
                         val callee = when (inst.callee) {
-                            "println" -> if (inst.args.isNotEmpty() && strRegLen.containsKey(inst.args[0])) "__rt_println_str" else "__rt_println_i64"
-                            "print" -> if (inst.args.isNotEmpty() && strRegLen.containsKey(inst.args[0])) "__rt_print_str" else "__rt_print_i64"
+                            "println" -> if (inst.args.isNotEmpty() && inst.args[0] in strRegs) "__rt_println_str" else "__rt_println_i64"
+                            "print" -> if (inst.args.isNotEmpty() && inst.args[0] in strRegs) "__rt_print_str" else "__rt_print_i64"
                             "print_int" -> "__rt_println_i64"
                             "abs" -> "__rt_abs"
                             "min" -> "__rt_min"
                             "max" -> "__rt_max"
                             "gc_collect" -> "__rt_gc_collect"
+                            "str_len" -> "__rt_str_len"
+                            "str_concat" -> "__rt_str_concat"
+                            "str_eq" -> "__rt_str_eq"
+                            "str_contains" -> "__rt_str_contains"
+                            "str_parent_dir" -> "__rt_str_parent_dir"
+                            "env_get" -> "__rt_env_get"
+                            "env_set" -> "__rt_env_set"
+                            "exe_dir" -> "__rt_exe_dir"
+                            "cmd_line" -> "__rt_cmd_line"
+                            "cmd_args_tail" -> "__rt_cmd_args_tail"
+                            "path_exists" -> "__rt_path_exists"
+                            "dir_create" -> "__rt_dir_create"
+                            "file_copy" -> "__rt_file_copy"
+                            "file_write" -> "__rt_file_write"
+                            "file_read" -> "__rt_file_read"
+                            "proc_spawn" -> "__rt_proc_spawn"
                             else -> inst.callee
                         }
-                        val strLens = HashMap<Int, Int>()
-                        inst.args.forEachIndexed { idx, reg -> strRegLen[reg]?.let { strLens[idx] = it } }
-                        mb.insts.add(MachInst.Call(inst.dest, callee, inst.args, strLens))
+                        mb.insts.add(MachInst.Call(inst.dest, callee, inst.args, emptyMap()))
                     }
                     is BumirInst.AllocObj -> mb.insts.add(MachInst.AllocObj(inst.dest, inst.fieldCount, inst.isClass))
                     is BumirInst.StoreField -> mb.insts.add(MachInst.StoreField(inst.objReg, inst.fieldIndex, inst.valReg))

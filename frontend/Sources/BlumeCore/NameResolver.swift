@@ -100,6 +100,77 @@ public final class SymbolTable {
             params: [("addr", .normal, .uint64)],
             throwsErr: false, returnType: .int, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
         )
+        // Native String & OS / Process / Filesystem Builtins (v1.1 — pure OS syscall / kernel32 ABI, 0% C)
+        functions["str_eq"] = FnSignature(
+            name: "str_eq", genericParams: [],
+            params: [("a", .normal, .string), ("b", .normal, .string)],
+            throwsErr: false, returnType: .bool, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
+        )
+        functions["str_contains"] = FnSignature(
+            name: "str_contains", genericParams: [],
+            params: [("haystack", .normal, .string), ("needle", .normal, .string)],
+            throwsErr: false, returnType: .bool, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
+        )
+        functions["str_parent_dir"] = FnSignature(
+            name: "str_parent_dir", genericParams: [],
+            params: [("path", .normal, .string)],
+            throwsErr: false, returnType: .string, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
+        )
+        functions["env_get"] = FnSignature(
+            name: "env_get", genericParams: [],
+            params: [("name", .normal, .string)],
+            throwsErr: false, returnType: .string, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
+        )
+        functions["env_set"] = FnSignature(
+            name: "env_set", genericParams: [],
+            params: [("name", .normal, .string), ("value", .normal, .string)],
+            throwsErr: false, returnType: .bool, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
+        )
+        functions["exe_dir"] = FnSignature(
+            name: "exe_dir", genericParams: [],
+            params: [],
+            throwsErr: false, returnType: .string, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
+        )
+        functions["cmd_line"] = FnSignature(
+            name: "cmd_line", genericParams: [],
+            params: [],
+            throwsErr: false, returnType: .string, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
+        )
+        functions["cmd_args_tail"] = FnSignature(
+            name: "cmd_args_tail", genericParams: [],
+            params: [],
+            throwsErr: false, returnType: .string, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
+        )
+        functions["path_exists"] = FnSignature(
+            name: "path_exists", genericParams: [],
+            params: [("path", .normal, .string)],
+            throwsErr: false, returnType: .bool, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
+        )
+        functions["dir_create"] = FnSignature(
+            name: "dir_create", genericParams: [],
+            params: [("path", .normal, .string)],
+            throwsErr: false, returnType: .bool, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
+        )
+        functions["file_copy"] = FnSignature(
+            name: "file_copy", genericParams: [],
+            params: [("src", .normal, .string), ("dst", .normal, .string)],
+            throwsErr: false, returnType: .bool, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
+        )
+        functions["file_write"] = FnSignature(
+            name: "file_write", genericParams: [],
+            params: [("path", .normal, .string), ("content", .normal, .string)],
+            throwsErr: false, returnType: .bool, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
+        )
+        functions["file_read"] = FnSignature(
+            name: "file_read", genericParams: [],
+            params: [("path", .normal, .string)],
+            throwsErr: false, returnType: .string, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
+        )
+        functions["proc_spawn"] = FnSignature(
+            name: "proc_spawn", genericParams: [],
+            params: [("exe", .normal, .string), ("cmdLine", .normal, .string), ("mode", .normal, .int)],
+            throwsErr: false, returnType: .int, contracts: [], isAsync: false, isLemma: false, isBuiltin: true
+        )
     }
 
     public func resolveTypeExpr(_ te: TypeExpr, typeParams: Set<String> = []) -> BlumeType {

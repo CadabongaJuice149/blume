@@ -621,6 +621,72 @@ public final class Interpreter {
             return .void
         case "mmio_read":
             return .int(0)
+        case "str_eq":
+            if args.count == 2, case .string(let a) = args[0], case .string(let b) = args[1] {
+                return .bool(a == b)
+            }
+            return .bool(false)
+        case "str_contains":
+            if args.count == 2, case .string(let h) = args[0], case .string(let n) = args[1] {
+                return .bool(n.isEmpty || h.contains(n))
+            }
+            return .bool(false)
+        case "str_parent_dir":
+            if case .string(let p) = args.first {
+                return .string((p as NSString).deletingLastPathComponent)
+            }
+            return .string("")
+        case "env_get":
+            if case .string(let k) = args.first {
+                return .string(ProcessInfo.processInfo.environment[k] ?? "")
+            }
+            return .string("")
+        case "env_set":
+            return .bool(true)
+        case "exe_dir":
+            let exe = Bundle.main.executablePath ?? CommandLine.arguments.first ?? ""
+            return .string((exe as NSString).deletingLastPathComponent)
+        case "cmd_line":
+            return .string(CommandLine.arguments.joined(separator: " "))
+        case "cmd_args_tail":
+            return .string(CommandLine.arguments.dropFirst().joined(separator: " "))
+        case "path_exists":
+            if case .string(let p) = args.first {
+                return .bool(FileManager.default.fileExists(atPath: p))
+            }
+            return .bool(false)
+        case "dir_create":
+            if case .string(let p) = args.first {
+                do {
+                    try FileManager.default.createDirectory(atPath: p, withIntermediateDirectories: true)
+                    return .bool(true)
+                } catch { return .bool(false) }
+            }
+            return .bool(false)
+        case "file_copy":
+            if args.count == 2, case .string(let s) = args[0], case .string(let d) = args[1] {
+                do {
+                    if FileManager.default.fileExists(atPath: d) { try FileManager.default.removeItem(atPath: d) }
+                    try FileManager.default.copyItem(atPath: s, toPath: d)
+                    return .bool(true)
+                } catch { return .bool(false) }
+            }
+            return .bool(false)
+        case "file_write":
+            if args.count == 2, case .string(let p) = args[0], case .string(let c) = args[1] {
+                do {
+                    try c.write(toFile: p, atomically: true, encoding: .utf8)
+                    return .bool(true)
+                } catch { return .bool(false) }
+            }
+            return .bool(false)
+        case "file_read":
+            if case .string(let p) = args.first {
+                return .string((try? String(contentsOfFile: p, encoding: .utf8)) ?? "")
+            }
+            return .string("")
+        case "proc_spawn":
+            return .int(0)
         default:
             return nil
         }

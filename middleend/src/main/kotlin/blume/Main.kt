@@ -32,6 +32,7 @@ fun main(args: Array<String>) {
     var asmOut: String? = null
     var targetStr = "windows-x86_64"
     var embedded = false
+    var guiSubsystem = false
     var optimize = true
     var emitDwarf = false
     var checkPhiOnly = false
@@ -45,6 +46,7 @@ fun main(args: Array<String>) {
             "--emit-asm" -> { asmOut = args.getOrNull(++i) }
             "--target" -> { targetStr = args.getOrNull(++i) ?: targetStr }
             "--embedded" -> { embedded = true }
+            "--gui" -> { guiSubsystem = true }
             "--no-opt" -> { optimize = false }
             "--dwarf" -> { emitDwarf = true }
             "--check-only" -> { checkPhiOnly = true }
@@ -134,7 +136,7 @@ fun main(args: Array<String>) {
         if (outputPath != null) {
             val outFile = File(outputPath)
             when (target.os) {
-                TargetOS.WINDOWS -> PeLinker.linkExecutable(assembled, outFile, emitDwarfSidecar = emitDwarf)
+                TargetOS.WINDOWS -> PeLinker.linkExecutable(assembled, outFile, emitDwarfSidecar = emitDwarf, guiSubsystem = guiSubsystem)
                 TargetOS.LINUX, TargetOS.EMBEDDED -> ElfLinker.linkExecutable(assembled, outFile, includeDwarf = emitDwarf)
                 TargetOS.MACOS -> MachOLinker.linkExecutable(assembled, outFile)
             }

@@ -10,7 +10,7 @@ func printUsage() {
     Blume Programming Language Toolchain v1.0 (C-free • Swift/Kotlin/Assembly/LLVM-IR)
 
     USAGE:
-      blume build <file.blume> [-o <out>] [--target <spec>] [--embedded]
+      blume build <file.blume> [-o <out>] [--target <spec>] [--embedded] [--gui]
                                [--emit-bumir <f>] [--emit-llvm <f>] [--emit-asm <f>] [--dwarf]
       blume run <file.blume> [--native | --interpret]
       blume check <file.blume>                   Run Frontend (Type + Λ/Ω) + Middle-end (Φ)
@@ -146,6 +146,7 @@ case "build", "compile":
     var outPath: String? = nil
     var target = "windows-x86_64"
     var embedded = false
+    var guiSubsystem = false
     var dwarf = false
     var noOpt = false
     var bumirOut: String? = nil
@@ -161,6 +162,7 @@ case "build", "compile":
         case "--emit-llvm": i += 1; if i < rest.count { llvmOut = rest[i] }
         case "--emit-asm": i += 1; if i < rest.count { asmOut = rest[i] }
         case "--embedded": embedded = true
+        case "--gui": guiSubsystem = true
         case "--dwarf": dwarf = true
         case "--no-opt": noOpt = true
         default: break
@@ -188,6 +190,7 @@ case "build", "compile":
 
     var midArgs = ["--target", target, "-o", finalOut]
     if embedded { midArgs.append("--embedded") }
+    if guiSubsystem { midArgs.append("--gui") }
     if dwarf { midArgs.append("--dwarf") }
     if noOpt { midArgs.append("--no-opt") }
     if let b = bumirOut { midArgs.append(contentsOf: ["--emit-bumir", b]) }

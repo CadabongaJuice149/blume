@@ -41,6 +41,8 @@ class HirToBumir(private val hir: HirModule) {
         return b
     }
 
+    private fun isRuntimeArcObject(type: String, isARC: Boolean): Boolean = isARC && type != "String"
+
     private fun buildFunction(hfn: HirFunction) {
         nextReg = 0
         nextBlock = 0
@@ -51,10 +53,11 @@ class HirToBumir(private val hir: HirModule) {
 
         val bParams = hfn.params.map { p ->
             val r = "%${p.name}"
+            val rtArc = isRuntimeArcObject(p.type, p.isARC)
             varEnv[p.name] = r
             varTypes[p.name] = p.type
-            varIsARC[p.name] = p.isARC
-            BumirParam(p.name, r, p.type, p.isARC)
+            varIsARC[p.name] = rtArc
+            BumirParam(p.name, r, p.type, rtArc)
         }.toMutableList()
 
         curFn = BumirFunction(hfn.name, bParams, hfn.returnType, hfn.isEmbedded, sourceLine = hfn.line)
@@ -98,10 +101,11 @@ class HirToBumir(private val hir: HirModule) {
     private fun lowerStmt(stmt: HirStmt): String? = when (stmt) {
         is HirStmt.Let -> {
             val v = lowerExpr(stmt.init)
+            val rtArc = isRuntimeArcObject(stmt.type, stmt.isARC)
             varEnv[stmt.name] = v
             varTypes[stmt.name] = stmt.type
-            varIsARC[stmt.name] = stmt.isARC
-            if (stmt.isARC) curFn.arcVars.add(v)
+            varIsARC[stmt.name] = rtArc
+            if (rtArc) curFn.arcVars.add(v)
             null
         }
         is HirStmt.Assign -> {
@@ -257,7 +261,7 @@ class HirToBumir(private val hir: HirModule) {
             } else {
                 emit(BumirInst.Call(d, expr.fnName, argRegs, expr.type, expr.line))
             }
-            if (expr.isARC) curFn.arcVars.add(d)
+            if (isRuntimeArcObject(expr.type, expr.isARC)) curFn.arcVars.add(d)
             d
         }
         is HirExpr.StructNew -> {

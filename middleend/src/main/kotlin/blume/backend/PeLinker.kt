@@ -14,7 +14,7 @@ object PeLinker {
     private const val FILE_ALIGN = 0x0200
     private const val HEADERS_SIZE = 0x0400
 
-    fun linkExecutable(obj: AssembledObject, outputFile: File, emitDwarfSidecar: Boolean = false) {
+    fun linkExecutable(obj: AssembledObject, outputFile: File, emitDwarfSidecar: Boolean = false, guiSubsystem: Boolean = false) {
         val code = obj.code.copyOf()
         val rodata = if (obj.rodata.isEmpty()) byteArrayOf(0) else obj.rodata
 
@@ -95,7 +95,7 @@ object PeLinker {
         writeU32(pe, sizeOfImage)
         writeU32(pe, HEADERS_SIZE)
         writeU32(pe, 0) // CheckSum
-        writeU16(pe, 3) // Subsystem: IMAGE_SUBSYSTEM_WINDOWS_CUI (Console)
+        writeU16(pe, if (guiSubsystem) 2 else 3) // Subsystem: 2 = WINDOWS_GUI, 3 = WINDOWS_CUI (Console)
         writeU16(pe, 0x0100) // DllCharacteristics: NX_COMPAT
         writeU64(pe, 0x100000L) // SizeOfStackReserve
         writeU64(pe, 0x10000L)  // SizeOfStackCommit

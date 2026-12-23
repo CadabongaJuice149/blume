@@ -233,6 +233,7 @@ try {
         'Manufacturer'      = 'Blume Language Project'
         'ProductLanguage'   = '1033'
         'MSIINSTALLPERUSER' = '1'
+        'REBOOT'            = 'ReallySuppress'
         'ARPCOMMENTS'       = 'Blume Compiler Toolchain (Swift/Kotlin/Assembly/LLVM-IR, 0% C)'
         'ARPURLINFOABOUT'   = 'https://github.com/CadabongaJuice149/blume'
         'ARPNOMODIFY'       = '1'
@@ -397,12 +398,22 @@ try {
     Add-MsiCtrl 'FatalErrorDlg' 'FinishBtn' 'PushButton' 300 198 56 17     3 $null '&Close' 'FinishBtn'
     Add-MsiEvt  'FatalErrorDlg' 'FinishBtn' 'EndDialog' 'Exit' '1' 1
 
-    Exec-MsiSql $db "INSERT INTO ``Dialog`` (``Dialog``, ``HCentering``, ``VCentering``, ``Width``, ``Height``, ``Attributes``, ``Title``, ``Control_First``, ``Control_Default``, ``Control_Cancel``) VALUES ('ErrorDlg', 50, 50, 270, 105, 65539, 'Blume Setup Information', 'ErrorText', 'O', 'C')"
-    Add-MsiCtrl 'ErrorDlg' 'ErrorText' 'Text'       18 14 234 52 3 $null 'Information text' 'O'
-    Add-MsiCtrl 'ErrorDlg' 'O'         'PushButton' 106 78 56 17 3 $null 'OK' 'C'
-    Add-MsiCtrl 'ErrorDlg' 'C'         'PushButton' 170 78 56 17 3 $null 'Cancel' 'O'
+    Exec-MsiSql $db "INSERT INTO ``Dialog`` (``Dialog``, ``HCentering``, ``VCentering``, ``Width``, ``Height``, ``Attributes``, ``Title``, ``Control_First``, ``Control_Default``, ``Control_Cancel``) VALUES ('ErrorDlg', 50, 50, 270, 105, 65539, 'Blume Setup Information', 'ErrorText', NULL, NULL)"
+    Add-MsiCtrl 'ErrorDlg' 'ErrorText' 'Text'       18 14 234 52 3 $null 'Information text' $null
+    Add-MsiCtrl 'ErrorDlg' 'Y'         'PushButton' 100 78 56 17 3 $null '&Yes'    $null
+    Add-MsiCtrl 'ErrorDlg' 'N'         'PushButton' 100 78 56 17 3 $null '&No'     $null
+    Add-MsiCtrl 'ErrorDlg' 'O'         'PushButton' 100 78 56 17 3 $null '&OK'     $null
+    Add-MsiCtrl 'ErrorDlg' 'C'         'PushButton' 100 78 56 17 3 $null '&Cancel' $null
+    Add-MsiCtrl 'ErrorDlg' 'A'         'PushButton' 100 78 56 17 3 $null '&Abort'  $null
+    Add-MsiCtrl 'ErrorDlg' 'R'         'PushButton' 100 78 56 17 3 $null '&Retry'  $null
+    Add-MsiCtrl 'ErrorDlg' 'I'         'PushButton' 100 78 56 17 3 $null '&Ignore' $null
+    Add-MsiEvt  'ErrorDlg' 'Y' 'EndDialog' 'ErrorYes'    '1' 1
+    Add-MsiEvt  'ErrorDlg' 'N' 'EndDialog' 'ErrorNo'     '1' 1
     Add-MsiEvt  'ErrorDlg' 'O' 'EndDialog' 'ErrorOk'     '1' 1
     Add-MsiEvt  'ErrorDlg' 'C' 'EndDialog' 'ErrorCancel' '1' 1
+    Add-MsiEvt  'ErrorDlg' 'A' 'EndDialog' 'ErrorAbort'  '1' 1
+    Add-MsiEvt  'ErrorDlg' 'R' 'EndDialog' 'ErrorRetry'  '1' 1
+    Add-MsiEvt  'ErrorDlg' 'I' 'EndDialog' 'ErrorIgnore' '1' 1
 
     # ActionText, UIText, and Error tables
     $actionTexts = @(
